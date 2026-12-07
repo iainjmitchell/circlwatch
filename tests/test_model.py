@@ -4,6 +4,7 @@ from circlwatch.model import (
     Status,
     aggregate_status,
     build_pipeline_url,
+    filter_branches,
     is_glob,
     match_projects,
     pipeline_actor,
@@ -118,6 +119,22 @@ def _pipeline(pid, branch=None, tag=None):
 def test_pipelines_per_branch(pipelines, expected):
     result = pipelines_per_branch(pipelines)
     assert {ref: [p["id"] for p in ps] for ref, ps in result.items()} == expected
+
+
+@pytest.mark.parametrize(
+    "branches, patterns, expected",
+    [
+        (["main", "dev"], None, ["main", "dev"]),
+        (["main", "dev"], [], ["main", "dev"]),
+        (["main", "dev"], ["main"], ["main"]),
+        (["main", "feat/a", "feat/b", "dev"], ["feat/*"], ["feat/a", "feat/b"]),
+        (["main", "dev", "release"], ["release", "main"], ["main", "release"]),
+        (["main"], ["nope"], []),
+    ],
+)
+def test_filter_branches(branches, patterns, expected):
+    grouped = {branch: [branch] for branch in branches}
+    assert list(filter_branches(grouped, patterns)) == expected
 
 
 @pytest.mark.parametrize(

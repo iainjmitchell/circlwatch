@@ -11,6 +11,7 @@ from circlwatch.model import (
     Status,
     aggregate_status,
     build_pipeline_url,
+    filter_branches,
     is_glob,
     is_terminal,
     match_projects,
@@ -49,6 +50,13 @@ def parse_args(argv=None):
         help="max branches shown per project (default: 5)",
     )
     parser.add_argument(
+        "-B",
+        "--branch",
+        action="append",
+        metavar="BRANCH",
+        help="only show branches matching this name or glob (repeatable)",
+    )
+    parser.add_argument(
         "--token",
         default=os.environ.get("CIRCLE_TOKEN"),
         help="CircleCI API token (default: $CIRCLE_TOKEN)",
@@ -71,11 +79,11 @@ def resolve_slugs(client, patterns):
     return match_projects(patterns, known)
 
 
-def collect_rows(client, slugs, max_branches):
+def collect_rows(client, slugs, max_branches, branch_patterns=None):
     rows = []
     for slug in slugs:
         try:
-            rows.extend(_project_rows(client, slug, max_branches))
+            rows.extend(_project_rows(client, slug, max_branches, branch_patterns))
         except Exception as error:
             rows.append(Row(slug, _short(error), Status.UNKNOWN, "", False))
     return rows
@@ -94,15 +102,17 @@ def main(argv=None):
         console.print("[yellow]No projects matched your patterns.[/yellow]")
         return 1
     if args.once:
-        rows = collect_rows(client, slugs, args.branches)
+        rows = collect_rows(client, slugs, args.branches, args.branch)
         console.print(build_screen(rows, datetime.now(), args.interval))
         return 0
     _run_live(console, client, slugs, args)
     return 0
 
 
-def _project_rows(client, slug, max_branches):
-    grouped = pipelines_per_branch(client.pipelines(slug))
+def _project_rows(client, slug, max_branches, branch_patterns):
+    grouped = filter_branches(
+        pipelines_per_branch(client.pipelines(slug)), branch_patterns
+    )
     rows = []
     for branch, pipelines in list(grouped.items())[:max_branches]:
         status, running, chosen = _branch_result(client, pipelines)
@@ -146,7 +156,7 @@ def _run_live(console, client, slugs, args):
     with Live(console=console, screen=True, refresh_per_second=12.5) as live:
         try:
             while True:
-                rows = collect_rows(client, slugs, args.branches)
+                rows = collect_rows(client, slugs, args.branches, args.branch)
                 live.update(build_screen(rows, datetime.now(), args.interval))
                 time.sleep(args.interval)
         except KeyboardInterrupt:

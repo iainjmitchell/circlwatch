@@ -64,6 +64,9 @@ circlwatch 'gh/acme/*'
 # Faster refresh, more branches per project
 circlwatch 'gh/acme/*' --interval 10 --branches 8
 
+# Only main and feature branches
+circlwatch 'gh/acme/*' --branch main --branch 'feat/*'
+
 # One-off snapshot instead of a live dashboard
 circlwatch gh/acme/web --once
 ```
@@ -76,6 +79,7 @@ Exact slugs need no enumeration and work even without that endpoint.
 | --- | --- | --- |
 | `-n`, `--interval` | `30` | Seconds between refreshes |
 | `-b`, `--branches` | `5` | Max branches shown per project (most recently active first) |
+| `-B`, `--branch` | all | Only show branches matching this name or glob (repeatable) |
 | `--token` | `$CIRCLE_TOKEN` | CircleCI personal API token |
 | `--base` | `https://circleci.com` | CircleCI base URL |
 | `--once` | off | Render a single snapshot and exit |

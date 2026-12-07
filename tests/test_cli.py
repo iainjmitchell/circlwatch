@@ -1,7 +1,7 @@
 import requests
 
 from circlwatch.circleci import CircleCIClient
-from circlwatch.cli import collect_rows, resolve_slugs
+from circlwatch.cli import collect_rows, parse_args, resolve_slugs
 from circlwatch.model import Status
 
 
@@ -77,6 +77,33 @@ def test_collect_rows_caps_branches():
     routes.update({f"/api/v2/pipeline/p{i}/workflow": {"items": [{"status": "success"}]} for i in range(5)})
     rows = collect_rows(_client(routes), ["gh/acme/web"], 2)
     assert [r.branch for r in rows] == ["b0", "b1"]
+
+
+def test_collect_rows_restricts_to_branch_patterns():
+    names = ["main", "feat/a", "dev", "feat/b"]
+    items = [{"id": f"p{i}", "vcs": {"branch": name}} for i, name in enumerate(names)]
+    routes = {"/api/v2/project/gh/acme/web/pipeline": {"items": items}}
+    routes.update({f"/api/v2/pipeline/p{i}/workflow": {"items": [{"status": "success"}]} for i in range(4)})
+    rows = collect_rows(_client(routes), ["gh/acme/web"], 5, ["main", "feat/*"])
+    assert [r.branch for r in rows] == ["main", "feat/a", "feat/b"]
+
+
+def test_collect_rows_branch_filter_applies_before_cap():
+    names = ["dev", "other", "main"]
+    items = [{"id": f"p{i}", "vcs": {"branch": name}} for i, name in enumerate(names)]
+    routes = {"/api/v2/project/gh/acme/web/pipeline": {"items": items}}
+    routes.update({f"/api/v2/pipeline/p{i}/workflow": {"items": [{"status": "success"}]} for i in range(3)})
+    rows = collect_rows(_client(routes), ["gh/acme/web"], 1, ["main"])
+    assert [r.branch for r in rows] == ["main"]
+
+
+def test_parse_args_branch_filter_defaults_to_none():
+    assert parse_args(["gh/acme/web"]).branch is None
+
+
+def test_parse_args_branch_filter_is_repeatable():
+    args = parse_args(["gh/acme/web", "--branch", "main", "-B", "feat/*"])
+    assert args.branch == ["main", "feat/*"]
 
 
 def test_collect_rows_reports_project_error():

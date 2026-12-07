@@ -86,6 +86,16 @@ def pipelines_per_branch(pipelines):
     return grouped
 
 
+def filter_branches(grouped, patterns):
+    if not patterns:
+        return grouped
+    return {
+        branch: pipelines
+        for branch, pipelines in grouped.items()
+        if any(fnmatch(branch, pattern) for pattern in patterns)
+    }
+
+
 _TERMINAL = {Status.SUCCESS, Status.FAILED, Status.CANCELED}
 _IN_PROGRESS = {Status.RUNNING, Status.FAILING, Status.ON_HOLD}
 
