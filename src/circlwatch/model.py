@@ -116,6 +116,18 @@ def resolve_state(statuses):
     return (statuses[0] if statuses else Status.UNKNOWN), running
 
 
+def latest_workflows(workflows):
+    latest = {}
+    for index, workflow in enumerate(workflows):
+        key = workflow.get("name") or index
+        current = latest.get(key)
+        if current is None or workflow.get("created_at", "") > current.get(
+            "created_at", ""
+        ):
+            latest[key] = workflow
+    return list(latest.values())
+
+
 def aggregate_status(raw_statuses):
     present = {_RAW_TO_STATUS.get(raw, Status.UNKNOWN) for raw in raw_statuses}
     for candidate in _PRECEDENCE:

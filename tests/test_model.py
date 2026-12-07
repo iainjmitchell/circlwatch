@@ -6,6 +6,7 @@ from circlwatch.model import (
     build_pipeline_url,
     filter_branches,
     is_glob,
+    latest_workflows,
     match_projects,
     pipeline_actor,
     pipelines_per_branch,
@@ -178,3 +179,45 @@ def test_resolve_state(statuses, expected):
 )
 def test_aggregate_status(raw, expected):
     assert aggregate_status(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "workflows, expected",
+    [
+        ([], []),
+        (
+            [{"name": "build", "status": "success", "created_at": "2026-01-01T00:00:00Z"}],
+            [{"name": "build", "status": "success", "created_at": "2026-01-01T00:00:00Z"}],
+        ),
+        (
+            [
+                {"name": "build", "status": "failed", "created_at": "2026-01-01T00:00:00Z"},
+                {"name": "build", "status": "success", "created_at": "2026-01-01T00:10:00Z"},
+            ],
+            [{"name": "build", "status": "success", "created_at": "2026-01-01T00:10:00Z"}],
+        ),
+        (
+            [
+                {"name": "build", "status": "running", "created_at": "2026-01-01T00:10:00Z"},
+                {"name": "build", "status": "failed", "created_at": "2026-01-01T00:00:00Z"},
+            ],
+            [{"name": "build", "status": "running", "created_at": "2026-01-01T00:10:00Z"}],
+        ),
+        (
+            [
+                {"name": "build", "status": "success", "created_at": "2026-01-01T00:00:00Z"},
+                {"name": "deploy", "status": "failed", "created_at": "2026-01-01T00:00:00Z"},
+            ],
+            [
+                {"name": "build", "status": "success", "created_at": "2026-01-01T00:00:00Z"},
+                {"name": "deploy", "status": "failed", "created_at": "2026-01-01T00:00:00Z"},
+            ],
+        ),
+        (
+            [{"status": "success"}, {"status": "failed"}],
+            [{"status": "success"}, {"status": "failed"}],
+        ),
+    ],
+)
+def test_latest_workflows(workflows, expected):
+    assert latest_workflows(workflows) == expected

@@ -14,6 +14,7 @@ from circlwatch.model import (
     filter_branches,
     is_glob,
     is_terminal,
+    latest_workflows,
     match_projects,
     pipeline_actor,
     pipelines_per_branch,
@@ -137,7 +138,10 @@ def _branch_result(client, pipelines):
     chosen = pipelines[0]
     for pipeline in pipelines[:_LOOKBACK]:
         status = aggregate_status(
-            [w.get("status") for w in client.workflows(pipeline["id"])]
+            [
+                w.get("status")
+                for w in latest_workflows(client.workflows(pipeline["id"]))
+            ]
         )
         statuses.append(status)
         if is_terminal(status):

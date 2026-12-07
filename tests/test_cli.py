@@ -69,6 +69,24 @@ def test_collect_rows_running_keeps_last_result():
     ]
 
 
+def test_collect_rows_uses_rerun_workflow_over_original_failure():
+    routes = {
+        "/api/v2/project/gh/acme/web/pipeline": {
+            "items": [
+                {"id": "p1", "number": 7, "vcs": {"branch": "main"}, "trigger": {"actor": {"login": "alice"}}},
+            ]
+        },
+        "/api/v2/pipeline/p1/workflow": {
+            "items": [
+                {"name": "build", "status": "success", "created_at": "2026-01-01T00:10:00Z"},
+                {"name": "build", "status": "failed", "created_at": "2026-01-01T00:00:00Z"},
+            ]
+        },
+    }
+    rows = collect_rows(_client(routes), ["gh/acme/web"], 5)
+    assert [(r.status, r.running) for r in rows] == [(Status.SUCCESS, False)]
+
+
 def test_collect_rows_caps_branches():
     items = [
         {"id": f"p{i}", "vcs": {"branch": f"b{i}"}} for i in range(5)
